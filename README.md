@@ -1,56 +1,49 @@
 # ovos-media-plugin-mpv
+<!-- agent-hint
+covers: what the plugin does, install, the smallest working config, links into docs/
+source: pyproject.toml, ovos_plugin_mpv/__init__.py
+generated: no
+verify: grep -q '^ovos-media-audio-plugin-mpv = ' pyproject.toml && grep -q '"module": "ovos-media-audio-plugin-mpv"' README.md && python3 -c "import json,re; [json.loads(b) for b in re.findall(r'\x60\x60\x60json\n(.*?)\x60\x60\x60', open('README.md').read(), re.S)]"
+see: docs/index.md
+-->
 
-`ovos-media-plugin-mpv` is an audio and video playback plugin for [OpenVoiceOS](https://github.com/OpenVoiceOS) (OVOS). It drives the [mpv](https://mpv.io) media player through `python-mpv-jsonipc` and exposes it as a playback backend for [ovos-media](https://github.com/OpenVoiceOS/ovos-media) and the legacy `ovos-audio` service.
+This plugin plays audio and video through the [mpv](https://mpv.io) media player. It controls mpv with `python-mpv-jsonipc`. [ovos-media](https://github.com/OpenVoiceOS/ovos-media) loads it as an audio backend and as a video backend. The legacy `ovos-audio` service loads it as an audio service.
 
 ## Install
 
-Install the plugin with pip:
-
 ```bash
-pip install ovos-media-plugin-mpv
+uv pip install --prerelease=allow ovos-media-plugin-mpv
 ```
 
-The plugin needs the `mpv` media player installed and available on the system.
+Real playback needs the `mpv` program on the system. See [System requirements](docs/requirements.md).
 
-## Usage
+## Smallest config
 
-OVOS discovers the plugin through entry points, so no code changes are needed. Enable and configure it in your OVOS configuration file:
+Put this block in `~/.config/mycroft/mycroft.conf`:
 
 ```json
 {
-  "backends": {
-    "mpv": {
-      "type": "ovos_mpv",
-      "active": true,
-      "initial_volume": 100,
-      "low_volume": 50
+  "media": {
+    "preferred_audio_services": ["mpv"],
+    "audio_players": {
+      "mpv": {"module": "ovos-media-audio-plugin-mpv"}
     }
   }
 }
 ```
 
-`initial_volume` sets the starting volume. `low_volume` sets the volume used while the assistant lowers playback, for example to speak over a track.
+The name `mpv` in `preferred_audio_services` works because the `audio_players` entry has the key `mpv`. Without that entry, use the entry-point name `ovos-media-audio-plugin-mpv`.
 
-The plugin registers under two entry-point groups, so it works with both stacks:
+## Documentation
 
-- `opm.media.audio` / `opm.media.video`, used by the current `ovos-media` service.
-- `mycroft.plugin.audioservice`, used by the legacy `ovos-audio` service.
-
-Once active, the backend exposes the standard OVOS media-backend API: play, stop, pause, resume, seek forward, seek backward, track position, and track length.
-
-## Troubleshooting
-
-- Confirm mpv is installed and runs directly from the command line.
-- Confirm the plugin package is installed in the same environment as the OVOS service (in containers, install it inside the `ovos-audio` container).
-- Confirm the backend is active in the configuration file.
-- Check the service logs. If a stream does not play, confirm the stream plays directly in mpv.
-
-## Related projects
-
-- [OpenVoiceOS/ovos-media](https://github.com/OpenVoiceOS/ovos-media), the media service that loads this backend.
-- [OpenVoiceOS/ovos-media-plugin-vlc](https://github.com/OpenVoiceOS/ovos-media-plugin-vlc), a sibling backend that uses VLC.
-- [OpenVoiceOS/ovos-media-plugin-ffplay](https://github.com/OpenVoiceOS/ovos-media-plugin-ffplay), a sibling backend that uses ffplay.
-- [OpenVoiceOS/ovos-media-plugin-mplayer](https://github.com/OpenVoiceOS/ovos-media-plugin-mplayer), a sibling backend that uses mplayer.
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order of all pages |
+| [System requirements](docs/requirements.md) | What the machine needs for real playback |
+| [Configuration](docs/configuration.md) | Every key that the plugin reads, with its default |
+| [Playback events](docs/events.md) | Which `PlaybackEvent` the plugin reports, and when |
+| [Legacy ovos-audio](docs/legacy-audio.md) | The `mycroft.plugin.audioservice` entry point |
+| [Known limits](docs/limits.md) | Limits, with links to the open issues |
 
 ## License
 
