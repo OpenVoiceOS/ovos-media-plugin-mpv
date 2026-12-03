@@ -14,10 +14,13 @@ This page tells you which `PlaybackEvent` the ovos-media backends of this plugin
 A track that plays to its end gives this sequence:
 
 ```text
-load_track(uri)  -> returns True, reports nothing
-play()           -> mpv sets eof-reached to False -> TRACK_START(uri)
+load_track(uri)  -> sends loadfile, returns True; the call itself reports nothing
+                    mpv starts the file and sets eof-reached to False -> TRACK_START(uri)
+play()           -> sets pause to false; no event when mpv is not paused
                     mpv sends end-file, reason "eof" -> END_OF_MEDIA(uri)
 ```
+
+`TRACK_START` thus comes after `load_track` and can come before `play()`.
 
 A track that ovos-media stops gives this sequence:
 
