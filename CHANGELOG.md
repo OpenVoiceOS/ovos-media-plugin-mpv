@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.1a1) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.0a2...2.0.1a1)
+
+**Merged pull requests:**
+
+- fix: report the end of a track that ends before its entry id is stored [\#44](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/44) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.0a2](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.0a2) (2026-12-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.0a1...2.0.0a2)
