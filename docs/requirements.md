@@ -39,5 +39,7 @@ The plugin starts one mpv process on the first `load_track` call. `stop()` ends 
 
 The tests in `test/` replace the mpv process with a fake object. They drive the mpv property and event callbacks by hand and check the events that the plugin reports. No test starts a real mpv process, so the tests do not prove that mpv plays a given file or stream.
 
+`test/test_conformance.py` runs the [MediaBackend conformance harness](https://github.com/OpenVoiceOS/ovoscope/blob/dev/docs/media-backend-conformance.md) of ovoscope on the audio and the video backend.
+
 ---
 [Home](index.md) · [Configuration →](configuration.md)
