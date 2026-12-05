@@ -58,7 +58,7 @@ The plugin never sends playback state on the message bus. It calls `self.report(
 
 ### Which track an end event names
 
-Each event carries a `uri`. For `end-file`, the plugin reads the `playlist_entry_id` of the event and returns the URI that it stored for that entry when `loadfile` returned. Thus a late `end-file` of a replaced track names the replaced track, and ovos-media can drop it as stale. When the plugin has no URI for the entry, the event has `uri=None`. [Known limits](limits.md) lists the case.
+Each event carries a `uri`. For `end-file`, the plugin reads the `playlist_entry_id` of the event and returns the URI that it stored for that entry when `loadfile` returned. Thus a late `end-file` of a replaced track names the replaced track, and ovos-media can drop it as stale. `load_track` holds a lock from `loadfile` until it stores the URI, and the `end-file` handler waits for that lock, so an `end-file` that comes before `loadfile` returns still names its track. An entry that `load_track` did not load, such as an entry that mpv adds when it expands a playlist file, has no stored URI: the event has `uri=None`, and `MediaBackend.report()` drops it.
 
 ---
 [← Configuration](configuration.md) · [Home](index.md) · [Legacy ovos-audio →](legacy-audio.md)

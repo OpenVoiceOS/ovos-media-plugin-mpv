@@ -31,6 +31,9 @@ class MPVMediaService(MediaBackend):
         # mpv playlist_entry_id -> uri; end-file names the entry that ended,
         # which after a track change is not the one in _loaded_uri
         self._entry_uris = {}
+        # held from loadfile until its entry id is stored, so that an end-file
+        # of the entry waits for the id
+        self._entry_lock = threading.Lock()
         self._seconds_to_error = 5
         self._started = threading.Event()
         self._timeout_timer: Optional[threading.Timer] = None
@@ -107,9 +110,10 @@ class MPVMediaService(MediaBackend):
             # loadfile replaces the playlist, so every older entry has ended
             # too; an older id is left here when its end-file came before
             # loadfile returned
-            for stale in [i for i in self._entry_uris if i < entry_id]:
-                del self._entry_uris[stale]
-            return self._entry_uris.pop(entry_id, None)
+            with self._entry_lock:
+                for stale in [i for i in self._entry_uris if i < entry_id]:
+                    del self._entry_uris[stale]
+                return self._entry_uris.pop(entry_id, None)
         return self._loaded_uri
 
     def _handle_pause_property(self, key, val):
@@ -150,13 +154,14 @@ class MPVMediaService(MediaBackend):
         if not self.mpv:
             self.init_mpv()
         self._started.clear()
-        try:
-            entry = self.mpv.command("loadfile", uri)
-        except Exception:
-            LOG.exception(f"mpv failed to load {uri}")
-            return False
-        if entry and "playlist_entry_id" in entry:
-            self._entry_uris[entry["playlist_entry_id"]] = uri
+        with self._entry_lock:
+            try:
+                entry = self.mpv.command("loadfile", uri)
+            except Exception:
+                LOG.exception(f"mpv failed to load {uri}")
+                return False
+            if entry and "playlist_entry_id" in entry:
+                self._entry_uris[entry["playlist_entry_id"]] = uri
         return True
 
     def play(self):
