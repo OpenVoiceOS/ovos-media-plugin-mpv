@@ -143,6 +143,61 @@ class TestNewBackends(unittest.TestCase):
                          [(PlaybackEvent.ERROR,
                            {"uri": "file:///a.wav", "error": "bad"})])
 
+    def _svc_ending_during_loadfile(self, ids_and_events):
+        """Service whose loadfile runs the given end-file events (as the mpv
+        event thread would) before it returns the entry id."""
+        svc = MPVOCPAudioService({}, bus=FakeBus())
+        reporter = RecordingReporter()
+        svc.bind_event_reporter(reporter)
+        svc.mpv = MagicMock()
+        calls = iter(ids_and_events)
+
+        def loadfile(*args):
+            event, entry = next(calls)
+            if event:
+                svc._handle_end_file(event)
+            return entry
+        svc.mpv.command.side_effect = loadfile
+        return svc, reporter
+
+    def test_error_before_loadfile_returns_reports_loaded_uri(self):
+        svc, reporter = self._svc_ending_during_loadfile([
+            ({"reason": "error", "playlist_entry_id": 7, "file_error": "x"},
+             {"playlist_entry_id": 7})])
+        self.assertTrue(svc.load_track("file:///missing.wav"))
+        self.assertEqual(reporter.events,
+                         [(PlaybackEvent.ERROR,
+                           {"uri": "file:///missing.wav", "error": "x"})])
+        self.assertEqual(svc._entry_uris, {})
+
+    def test_stale_older_id_reports_nothing(self):
+        svc, reporter = self._switched_svc()
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 2})
+        reporter.events.clear()
+        # id 1 is older than the id that already ended: its uri is unknown
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 1})
+        self.assertEqual(reporter.events, [])
+
+    def test_repeated_end_of_an_ended_id_reports_nothing(self):
+        svc, reporter = self._svc_ending_during_loadfile([
+            ({"reason": "eof", "playlist_entry_id": 7}, {"playlist_entry_id": 7})])
+        svc.load_track("file:///a.wav")
+        reporter.events.clear()
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 7})
+        self.assertEqual(reporter.events, [])
+
+    def test_next_track_after_the_race_reports_its_own_uri(self):
+        svc, reporter = self._svc_ending_during_loadfile([
+            ({"reason": "error", "playlist_entry_id": 7, "file_error": "x"},
+             {"playlist_entry_id": 7}),
+            (None, {"playlist_entry_id": 8})])
+        svc.load_track("file:///missing.wav")
+        reporter.events.clear()
+        svc.load_track("file:///b.wav")
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 8})
+        self.assertEqual(reporter.events,
+                         [(PlaybackEvent.END_OF_MEDIA, {"uri": "file:///b.wav"})])
+
     def test_stop_then_end_file_reports_stopped(self):
         svc = MPVOCPAudioService({}, bus=FakeBus())
         reporter = RecordingReporter()

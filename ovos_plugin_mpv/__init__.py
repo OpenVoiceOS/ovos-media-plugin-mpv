@@ -31,6 +31,7 @@ class MPVMediaService(MediaBackend):
         # mpv playlist_entry_id -> uri; end-file names the entry that ended,
         # which after a track change is not the one in _loaded_uri
         self._entry_uris = {}
+        self._last_ended_id = 0
         self._seconds_to_error = 5
         self._started = threading.Event()
         self._timeout_timer: Optional[threading.Timer] = None
@@ -40,6 +41,7 @@ class MPVMediaService(MediaBackend):
     def init_mpv(self):
         self.mpv = MPV()
         self._entry_uris.clear()  # a new mpv process numbers entries from 1
+        self._last_ended_id = 0
         self.mpv.volume = self.normal_volume
         self.mpv.bind_property_observer("eof-reached", self._handle_eof_reached)
         self.mpv.bind_property_observer("pause", self._handle_pause_property)
@@ -109,7 +111,15 @@ class MPVMediaService(MediaBackend):
             # loadfile returned
             for stale in [i for i in self._entry_uris if i < entry_id]:
                 del self._entry_uris[stale]
-            return self._entry_uris.pop(entry_id, None)
+            already_ended = entry_id <= self._last_ended_id
+            self._last_ended_id = max(self._last_ended_id, entry_id)
+            if entry_id in self._entry_uris:
+                return self._entry_uris.pop(entry_id)
+            # An unknown id newer than every other entry is the track that
+            # load_track is loading: it ended before loadfile returned.
+            if already_ended or self._entry_uris:
+                return None
+            return self._loaded_uri
         return self._loaded_uri
 
     def _handle_pause_property(self, key, val):
@@ -156,7 +166,10 @@ class MPVMediaService(MediaBackend):
             LOG.exception(f"mpv failed to load {uri}")
             return False
         if entry and "playlist_entry_id" in entry:
-            self._entry_uris[entry["playlist_entry_id"]] = uri
+            entry_id = entry["playlist_entry_id"]
+            # an entry that already ended must not be registered late
+            if entry_id > self._last_ended_id:
+                self._entry_uris[entry_id] = uri
         return True
 
     def play(self):
