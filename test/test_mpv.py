@@ -1,3 +1,4 @@
+import threading
 import os
 import unittest
 from unittest.mock import MagicMock
@@ -155,9 +156,15 @@ class TestNewBackends(unittest.TestCase):
         def loadfile(*args):
             event, entry = next(calls)
             if event:
-                svc._handle_end_file(event)
+                thread = threading.Thread(target=svc._handle_end_file,
+                                          args=(event,))
+                thread.start()
+                thread.join(0.2)  # the handler runs first, as far as it can
+                self.addCleanup(thread.join)
+                svc.event_threads.append(thread)
             return entry
         svc.mpv.command.side_effect = loadfile
+        svc.event_threads = []
         return svc, reporter
 
     def test_error_before_loadfile_returns_reports_loaded_uri(self):
@@ -165,6 +172,7 @@ class TestNewBackends(unittest.TestCase):
             ({"reason": "error", "playlist_entry_id": 7, "file_error": "x"},
              {"playlist_entry_id": 7})])
         self.assertTrue(svc.load_track("file:///missing.wav"))
+        svc.event_threads[0].join()
         self.assertEqual(reporter.events,
                          [(PlaybackEvent.ERROR,
                            {"uri": "file:///missing.wav", "error": "x"})])
@@ -182,8 +190,21 @@ class TestNewBackends(unittest.TestCase):
         svc, reporter = self._svc_ending_during_loadfile([
             ({"reason": "eof", "playlist_entry_id": 7}, {"playlist_entry_id": 7})])
         svc.load_track("file:///a.wav")
+        svc.event_threads[0].join()
         reporter.events.clear()
         svc._handle_end_file({"reason": "eof", "playlist_entry_id": 7})
+        self.assertEqual(reporter.events, [])
+
+    def test_playlist_expansion_entries_report_nothing(self):
+        # mpv replaces a playlist file (id 1, reason redirect) with entries
+        # 2 and 3 that load_track never loaded
+        svc, reporter = self._svc_ending_during_loadfile([
+            (None, {"playlist_entry_id": 1})])
+        svc.load_track("file:///pl.m3u")
+        svc._handle_end_file({"reason": "redirect", "playlist_entry_id": 1})
+        reporter.events.clear()
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 2})
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 3})
         self.assertEqual(reporter.events, [])
 
     def test_next_track_after_the_race_reports_its_own_uri(self):
@@ -192,6 +213,7 @@ class TestNewBackends(unittest.TestCase):
              {"playlist_entry_id": 7}),
             (None, {"playlist_entry_id": 8})])
         svc.load_track("file:///missing.wav")
+        svc.event_threads[0].join()
         reporter.events.clear()
         svc.load_track("file:///b.wav")
         svc._handle_end_file({"reason": "eof", "playlist_entry_id": 8})
