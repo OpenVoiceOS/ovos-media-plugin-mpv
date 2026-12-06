@@ -1,5 +1,6 @@
 """MediaBackend v2 conformance: ovoscope's harness against the mpv backends."""
 import itertools
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -19,15 +20,16 @@ class FakeMPV(MagicMock):
     call the bound observers in the order that a real mpv 0.41.0 sends them.
 
     mpv starts a file on ``loadfile`` alone and sends its events after the
-    command returns. The fake holds those events until ``deliver()``, so a
-    call between ``loadfile`` and the events is possible with no thread.
+    command returns, on its event thread. The fake holds those events until
+    ``deliver()``, so a call between ``loadfile`` and the events is possible.
     """
 
     def __init__(self, *args, fail_next=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.__dict__.update(
             _observers={}, _events={}, _ids=itertools.count(1), _held=[],
-            _entry=None, _started=False, _fail_next=fail_next, _pause=False)
+            _threads=[], _entry=None, _started=False, _fail_next=fail_next,
+            _pause=False)
         self.bind_property_observer.side_effect = self._observers.__setitem__
         self.bind_event.side_effect = self._events.__setitem__
         self.command.side_effect = self._command
@@ -44,23 +46,28 @@ class FakeMPV(MagicMock):
             self._observers["pause"]("pause", value)
 
     def deliver(self):
-        """Send the held events, in order."""
+        """Send the held events, in order, and wait for the event thread."""
         while self._held:
             self._held.pop(0)()
+        while self._threads:
+            self._threads.pop(0).join()
 
     def start_file(self, entry):
-        if entry == self._entry:
-            self.__dict__["_started"] = True
-            self._observers["eof-reached"]("eof-reached", False)
+        self.__dict__["_started"] = True
+        self._observers["eof-reached"]("eof-reached", False)
 
     def end_file(self, reason, entry=None, **data):
+        entry = entry or self._entry
         was_started = self._started
         self.__dict__["_started"] = False
         self._events["end-file"]({"event": "end-file", "reason": reason,
-                                  "playlist_entry_id": entry or self._entry,
-                                  **data})
+                                  "playlist_entry_id": entry, **data})
         if was_started:
             self._observers["eof-reached"]("eof-reached", None)
+
+    def _fail_load(self, entry):
+        self.deliver()
+        self.end_file("error", entry, file_error="unrecognized file format")
 
     def _command(self, name, *args):
         if name == "loadfile":
@@ -70,18 +77,20 @@ class FakeMPV(MagicMock):
             entry = next(self._ids)
             self.__dict__["_entry"] = entry
             if self._fail_next:
-                # mpv can send end-file of the new entry before the reply
+                # mpv can send end-file of the new entry before the reply: the
+                # event thread runs while loadfile has not returned yet
                 self.__dict__.update(_fail_next=False, _entry=None)
-                self.deliver()
-                self.end_file("error", entry, file_error="unrecognized file format")
+                thread = threading.Thread(target=self._fail_load, args=(entry,))
+                thread.start()
+                thread.join(0.05)  # it either finishes or waits for the entry id
+                self._threads.append(thread)
             else:
                 self._held.append(lambda: self.start_file(entry))
             return {"playlist_entry_id": entry}
-        if name == "stop":
-            self.deliver()
-            if self._entry:
-                entry, self.__dict__["_entry"] = self._entry, None
-                self.end_file("stop", entry)
+        if name == "stop" and self._entry:
+            # the end-file of a stop comes after the command returns too
+            entry, self.__dict__["_entry"] = self._entry, None
+            self._held.append(lambda: self.end_file("stop", entry))
 
 
 class MPVConformanceDriver:
@@ -89,6 +98,7 @@ class MPVConformanceDriver:
     CHECK_FAILED_START_ORDER = True
     CHECK_RESUME_NO_TRACK_START = True
     backend_class = None
+    event_timeout = 1.0  # the fake sends every event before settle() returns
 
     def make_backend(self):
         self.fake = None
@@ -146,24 +156,20 @@ class MPVConformanceDriver:
         else:
             self.fail_next = True
 
-    @pytest.mark.xfail(strict=True, reason="OpenVoiceOS/ovos-media-plugin-mpv#38: "
-                       "end-file of a new entry before loadfile returns has no uri")
-    def test_failed_start_error_carries_uri(self):
-        super().test_failed_start_error_carries_uri()
-
     @pytest.mark.xfail(strict=True, reason=XFAIL_42)
     def test_stop_reports_only_stopped(self):
         super().test_stop_reports_only_stopped()
 
-    @pytest.mark.xfail(strict=True, reason=f"{XFAIL_42}; {XFAIL_43}")
+    # fails at the TRACK_START check (43); the timeout ERROR of 42 would come after
+    @pytest.mark.xfail(strict=True, reason=XFAIL_43)
     def test_stop_during_track_switch_reports_only_stopped(self):
         super().test_stop_during_track_switch_reports_only_stopped()
 
     @pytest.mark.xfail(strict=True, reason=XFAIL_42)
-    def test_no_timeout_error_after_stop(self):
+    def test_no_timeout_error_after_natural_end(self):
         self.start(self.uri_a)
         mark = self.recorder.mark()
-        self.backend.stop()
+        self.finish_track()
         self.settle()
         errors = [d for e, d in self.recorder.since(mark) if e is PlaybackEvent.ERROR]
         self.assertEqual(errors, [])
