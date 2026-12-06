@@ -17,7 +17,9 @@ XFAIL_43 = ("OpenVoiceOS/ovos-media-plugin-mpv#43: stop() just after a track swi
 
 class FakeMPV(MagicMock):
     """The MagicMock that the other tests patch in for ``MPV``, extended to
-    call the bound observers in the order that a real mpv 0.41.0 sends them.
+    call the bound observers as a real mpv 0.41.0 does. mpv sends
+    ``eof-reached None`` before or after an ``end-file``; the fake sends it
+    after, the order that starts the start timer of the plugin.
 
     mpv starts a file on ``loadfile`` alone and sends its events after the
     command returns, on its event thread. The fake holds those events until
@@ -66,7 +68,8 @@ class FakeMPV(MagicMock):
             self._observers["eof-reached"]("eof-reached", None)
 
     def _fail_load(self, entry):
-        self.deliver()
+        while self._held:  # not deliver(): it joins this thread
+            self._held.pop(0)()
         self.end_file("error", entry, file_error="unrecognized file format")
 
     def _command(self, name, *args):
