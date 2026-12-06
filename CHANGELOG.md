@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1a2](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.1a2) (2026-12-06)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.1a1...2.0.1a2)
+
+**Merged pull requests:**
+
+- test: run the ovoscope MediaBackend conformance harness [\#41](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/41) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.1a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.1a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.0a2...2.0.1a1)
