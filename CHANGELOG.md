@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.2a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.2a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.1a4...2.0.2a1)
+
+**Merged pull requests:**
+
+- fix: pin the template release that reports each end of a stopped play [\#54](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/54) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.1a4](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.1a4) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.1a3...2.0.1a4)
