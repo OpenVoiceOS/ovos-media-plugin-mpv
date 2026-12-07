@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1a4](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.1a4) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.1a3...2.0.1a4)
+
+**Merged pull requests:**
+
+- test: expect the template stop rule in the mpv conformance tests [\#51](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/51) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.1a3](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.1a3) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.1a2...2.0.1a3)
