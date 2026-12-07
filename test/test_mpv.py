@@ -315,6 +315,38 @@ class TestNewBackends(unittest.TestCase):
                             "error": "playback failure"})])
         self.assertFalse(svc._stop_requested)
 
+    def _svc_with_entry_1(self):
+        svc = MPVOCPAudioService({}, bus=FakeBus())
+        reporter = RecordingReporter()
+        svc.bind_event_reporter(reporter)
+        svc.mpv = MagicMock()
+        svc.mpv.command.return_value = {"playlist_entry_id": 1}
+        svc.load_track("file:///a.wav")
+        svc.report_track_end = MagicMock(wraps=svc.report_track_end)
+        return svc, reporter
+
+    def test_end_file_of_an_unknown_entry_reports_nothing(self):
+        svc, reporter = self._svc_with_entry_1()
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 1})
+        reporter.events.clear()
+        svc.report_track_end.reset_mock()
+        # a second end-file for entry 1, which already ended
+        svc._handle_end_file({"reason": "stop", "playlist_entry_id": 1})
+        self.assertEqual(reporter.events, [])
+        self.assertEqual(svc.report_track_end.call_args_list, [])
+
+    def test_mpv_error_of_an_unknown_entry_reports_nothing(self):
+        svc, reporter = self._svc_with_entry_1()
+        svc._handle_mpv_error({"playlist_entry_id": 9}, error="bad")
+        self.assertEqual(reporter.events, [])
+        self.assertEqual(svc.report_track_end.call_args_list, [])
+
+    def test_end_file_with_no_entry_id_reports_the_loaded_uri(self):
+        svc, reporter = self._svc_with_entry_1()
+        svc._handle_end_file({"reason": "eof"})
+        self.assertEqual(reporter.events,
+                         [(PlaybackEvent.END_OF_MEDIA, {"uri": "file:///a.wav"})])
+
     def test_stop_is_the_public_contract_and_delegates_to__stop(self):
         svc = MPVOCPAudioService({}, bus=FakeBus())
         svc.mpv = MagicMock()
