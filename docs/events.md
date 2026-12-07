@@ -3,7 +3,7 @@
 covers: which PlaybackEvent the mpv backends report, and the mpv signal behind each one
 source: ovos_plugin_mpv/__init__.py:MPVMediaService
 generated: no
-verify: grep -q 'self.report(PlaybackEvent.TRACK_START, uri=self._loaded_uri)' ovos_plugin_mpv/__init__.py && grep -q 'self.report(PlaybackEvent.PAUSED, uri=self._loaded_uri)' ovos_plugin_mpv/__init__.py && grep -q 'self.report(PlaybackEvent.RESUMED, uri=self._loaded_uri)' ovos_plugin_mpv/__init__.py && grep -q 'bind_event("end-file", self._handle_end_file)' ovos_plugin_mpv/__init__.py && grep -q 'self._seconds_to_error = 5' ovos_plugin_mpv/__init__.py
+verify: grep -q 'self.report(PlaybackEvent.TRACK_START, uri=self._loaded_uri)' ovos_plugin_mpv/__init__.py && grep -q 'self.report(PlaybackEvent.PAUSED, uri=self._loaded_uri)' ovos_plugin_mpv/__init__.py && grep -q 'self.report(PlaybackEvent.RESUMED, uri=self._loaded_uri)' ovos_plugin_mpv/__init__.py && grep -q 'bind_event("end-file", self._handle_end_file)' ovos_plugin_mpv/__init__.py && grep -q 'self._seconds_to_error = 5' ovos_plugin_mpv/__init__.py && grep -q 'partial(self._check_start_timeout, entry)' ovos_plugin_mpv/__init__.py
 see: legacy-audio.md
 -->
 
@@ -52,9 +52,21 @@ The plugin never sends playback state on the message bus. It calls `self.report(
 | `STOPPED` | The track ends after `stop()` | event `end-file`, reason other than `error` | `_handle_end_file` |
 | `ERROR` | mpv reports a file error | event `end-file`, reason `error`; the payload is `file_error`, `error` or `"mpv playback error"` | `_handle_end_file` |
 | `ERROR` | mpv sends an `error` event | event `error` | `_handle_mpv_error` |
-| `ERROR` | Playback does not start within 5 seconds after mpv reports `eof-reached` as `None` | a timer | `_check_start_timeout`, payload `"timeout"` |
+| `ERROR` | Playback does not start within 5 seconds after `load_track` | a timer | `_check_start_timeout`, payload `"timeout"` |
 
 `load_track` reports nothing. Its return value (`True` or `False`) is the only signal of a load.
+
+### The start timeout
+
+The start timeout belongs to one load. `load_track` starts a 5-second timer for the playlist entry that `loadfile` returns. These cancel the timer:
+
+- The start of that entry (`eof-reached` changes to `False`).
+- The `end-file` event of that entry.
+- The next `load_track`, `stop()` or `shutdown()`.
+
+When the timer fires, the plugin reports `ERROR` only if that entry still waits for its start. The `uri` of the event is the URI of that load. mpv also sets `eof-reached` to `None` before a start and after each `end-file`; this value starts no timer.
+
+An `end-file` of an entry that a later `loadfile` replaced reports the end of that entry and changes nothing else: the timer and the started state of the current entry stay. When mpv returns no entry id from `loadfile`, the plugin applies each `end-file` to the current load.
 
 ### Which track an end event names
 
