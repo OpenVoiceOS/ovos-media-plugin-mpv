@@ -3,7 +3,7 @@
 covers: what the machine needs for real mpv playback, the URI schemes, and what the tests cover
 source: ovos_plugin_mpv/__init__.py:MPVMediaService.supported_uris, pyproject.toml
 generated: no
-verify: grep -q "return \['file', 'http', 'https'\]" ovos_plugin_mpv/__init__.py && grep -q '"python-mpv-jsonipc"' pyproject.toml && grep -q 'ovos-plugin-manager>=3.1.0a1' pyproject.toml
+verify: grep -q "return \['file', 'http', 'https'\]" ovos_plugin_mpv/__init__.py && grep -q '"python-mpv-jsonipc"' pyproject.toml && grep -q 'ovos-plugin-manager>=3.2.4a1' pyproject.toml
 see: configuration.md
 -->
 
@@ -28,7 +28,7 @@ When this command prints a version, the plugin can start mpv. When the shell rep
 | Item | Value | Source |
 | :--- | :--- | :--- |
 | System program | `mpv` | `python-mpv-jsonipc` starts mpv and talks to it over a JSON IPC socket |
-| Python dependencies | `ovos-plugin-manager>=3.1.0a1,<4.0.0`, `python-mpv-jsonipc` | `pyproject.toml` |
+| Python dependencies | `ovos-plugin-manager>=3.2.4a1,<4.0.0`, `python-mpv-jsonipc` | `pyproject.toml` |
 | URI schemes | `file`, `http`, `https` | `supported_uris()` |
 | Seek | yes (`can_seek = True`) | `MPVMediaService` |
 | Pause | yes (`can_pause = True`) | `MPVMediaService` |

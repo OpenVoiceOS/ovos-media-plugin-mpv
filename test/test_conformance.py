@@ -200,7 +200,7 @@ class MPVConformanceDriver:
         self.backend.play()
         mark = self.recorder.mark()
         self.backend.stop()  # the start of uri_b is still held in mpv
-        self.settle()
+        self._settle_stop()
         events = self.recorder.since(mark)
         names = [e for e, _ in events]
         self.assertNotIn(PlaybackEvent.TRACK_START, names, self._describe(events))
