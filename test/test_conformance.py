@@ -99,6 +99,10 @@ class FakeMPV(MagicMock):
 class MPVConformanceDriver:
     SUPPORTS_FAILED_START = True
     CHECK_FAILED_START_ORDER = True
+    CHECK_STOP_BEFORE_START = True
+    CHECK_STOP_WHILE_PAUSED = True
+    CHECK_FAILED_START_WHILE_PLAYING = True
+    REQUIRE_PAUSED = True
     CHECK_RESUME_NO_TRACK_START = True
     backend_class = None
     event_timeout = 1.0  # the fake sends every event before settle() returns
@@ -147,6 +151,12 @@ class MPVConformanceDriver:
         self.wait_event(PlaybackEvent.TRACK_START, mark)
         return mark
 
+    def hold_next_start(self):
+        """The fake holds the events of a started file until ``deliver()``."""
+
+    def release_start(self):
+        self.fake.deliver()
+
     def finish_track(self):
         self.fake.end_file("eof")
 
@@ -162,6 +172,14 @@ class MPVConformanceDriver:
     @pytest.mark.xfail(strict=True, reason=XFAIL_42)
     def test_stop_reports_only_stopped(self):
         super().test_stop_reports_only_stopped()
+
+    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
+    def test_stop_while_paused_reports_only_stopped(self):
+        super().test_stop_while_paused_reports_only_stopped()
+
+    @pytest.mark.xfail(strict=True, reason=XFAIL_43)
+    def test_stop_before_track_start_reports_only_stopped(self):
+        super().test_stop_before_track_start_reports_only_stopped()
 
     # fails at the TRACK_START check (43); the timeout ERROR of 42 would come after
     @pytest.mark.xfail(strict=True, reason=XFAIL_43)

@@ -21,7 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 test = [
     "pytest",
-    "ovoscope[media]>=1.13.0a1",
+    "ovoscope[media]>=1.14.0a1",
 ]
 
 [project.urls]
