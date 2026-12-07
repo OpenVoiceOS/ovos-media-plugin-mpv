@@ -121,7 +121,11 @@ class MPVMediaService(MediaBackend):
         if isinstance(event_data, dict) and event_data.get("reason") == "error":
             error = (event_data.get("file_error") or event_data.get("error")
                      or "mpv playback error")
-        self.report_track_end(uri=self._uri_of(event_data), error=error)
+        uri = self._uri_of(event_data)
+        if uri is None:
+            LOG.debug(f"MPV end-file with no known uri: {event_data}")
+            return
+        self.report_track_end(uri=uri, error=error)
 
     def _uri_of(self, event_data) -> Optional[str]:
         if isinstance(event_data, dict) and "playlist_entry_id" in event_data:
@@ -150,7 +154,11 @@ class MPVMediaService(MediaBackend):
     def _handle_mpv_error(self, *args, **kwargs):
         data = args[0] if args else None
         error = kwargs.get("error") or (str(data) if data else "mpv error")
-        self.report_track_end(uri=self._uri_of(data), error=str(error))
+        uri = self._uri_of(data)
+        if uri is None:
+            LOG.debug(f"MPV error with no known uri: {data}")
+            return
+        self.report_track_end(uri=uri, error=str(error))
 
     ############
     # mandatory abstract methods

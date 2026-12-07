@@ -55,6 +55,9 @@ class FakeMPV(MagicMock):
 
     def end_file(self, reason, entry=None, **data):
         entry = entry or self._entry
+        if reason == "eof" and entry == self._entry:
+            # mpv 0.41 sends no second end-file for an entry that ended
+            self.__dict__["_entry"] = None
         was_started = self._started
         self.__dict__["_started"] = False
         self._events["end-file"]({"event": "end-file", "reason": reason,
@@ -212,7 +215,9 @@ class MPVConformanceDriver:
 
 class TestMPVAudioConformance(MPVConformanceDriver, MediaBackendConformanceHarness):
     backend_class = MPVOCPAudioService
+    CHECK_REPLAY = True
 
 
 class TestMPVVideoConformance(MPVConformanceDriver, MediaBackendConformanceHarness):
     backend_class = MPVOCPVideoService
+    CHECK_REPLAY = True
