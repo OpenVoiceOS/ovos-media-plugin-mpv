@@ -3,7 +3,6 @@ import itertools
 import threading
 from unittest.mock import MagicMock, patch
 
-import pytest
 from ovos_plugin_manager.templates.media import PlaybackEvent
 from ovoscope.media_backend import MediaBackendConformanceHarness
 
