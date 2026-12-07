@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.4a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.4a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.3a1...2.0.4a1)
+
+**Merged pull requests:**
+
+- fix: no end report for an entry that the plugin does not know [\#57](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/57) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.3a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.3a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.2a1...2.0.3a1)
