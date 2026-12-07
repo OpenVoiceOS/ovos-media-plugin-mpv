@@ -14,14 +14,14 @@ authors = [
 keywords = ["ovos", "audio", "video", "OCP", "plugin", "mpv"]
 dependencies = [
     # PlaybackEvent and the MediaBackend v2 template exist only in opm 3
-    "ovos-plugin-manager>=3.2.4a1,<4.0.0",
+    "ovos-plugin-manager>=3.2.4a2,<4.0.0",
     "python-mpv-jsonipc"
 ]
 
 [project.optional-dependencies]
 test = [
     "pytest",
-    "ovoscope[media]>=1.16.1a1",
+    "ovoscope[media]>=1.16.2a1",
 ]
 
 [project.urls]

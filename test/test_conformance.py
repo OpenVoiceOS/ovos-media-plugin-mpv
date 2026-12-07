@@ -208,6 +208,31 @@ class MPVConformanceDriver:
                       [(e, d.get("uri")) for e, d in events if e is PlaybackEvent.STOPPED],
                       self._describe(events))
 
+    # The ERROR 'timeout' of 42 also follows here; like the test above, this
+    # test does not assert on it.
+    def test_stop_after_switch_with_late_helper_reports_stopped(self):
+        self.start(self.uri_a)
+        self.assertTrue(self.backend.load_track(self.uri_b))
+        self.backend.play()
+        release = threading.Event()
+        helper = self.backend._stop_late_start
+        self.backend._stop_late_start = lambda play: release.wait(5) and helper(play)
+
+        def release_helper():
+            release.set()
+            if self.backend._late_stop:
+                self.backend._late_stop.join(5)
+
+        self.addCleanup(release_helper)
+        mark = self.recorder.mark()
+        self.backend.stop()  # the start of uri_b is still held in mpv
+        self.settle()  # the end of uri_b comes while the helper waits
+        release_helper()
+        events = [(e, d.get("uri")) for e, d in self.recorder.since(mark)]
+        self.assertIn((PlaybackEvent.STOPPED, self.uri_a), events)
+        self.assertIn((PlaybackEvent.STOPPED, self.uri_b), events)
+        self.assertNotIn(PlaybackEvent.END_OF_MEDIA, [e for e, _ in events], events)
+
 
 class TestMPVAudioConformance(MPVConformanceDriver, MediaBackendConformanceHarness):
     backend_class = MPVOCPAudioService
