@@ -11,8 +11,6 @@ import ovos_plugin_mpv
 from ovos_plugin_mpv import MPVOCPAudioService, MPVOCPVideoService
 
 XFAIL_42 = "OpenVoiceOS/ovos-media-plugin-mpv#42: a late ERROR 'timeout' for a track that already ended"
-XFAIL_43 = ("OpenVoiceOS/ovos-media-plugin-mpv#43: stop() just after a track switch: "
-            "TRACK_START of the new track with no STOPPED")
 
 
 class FakeMPV(MagicMock):
@@ -177,12 +175,13 @@ class MPVConformanceDriver:
     def test_stop_while_paused_reports_only_stopped(self):
         super().test_stop_while_paused_reports_only_stopped()
 
-    @pytest.mark.xfail(strict=True, reason=XFAIL_43)
+    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
     def test_stop_before_track_start_reports_only_stopped(self):
         super().test_stop_before_track_start_reports_only_stopped()
 
-    # fails at the TRACK_START check (43); the timeout ERROR of 42 would come after
-    @pytest.mark.xfail(strict=True, reason=XFAIL_43)
+    # The template stops the late start with a second _stop(), and this plugin
+    # reports STOPPED for each call; the timeout ERROR of 42 comes after.
+    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
     def test_stop_during_track_switch_reports_only_stopped(self):
         super().test_stop_during_track_switch_reports_only_stopped()
 
@@ -195,18 +194,19 @@ class MPVConformanceDriver:
         errors = [d for e, d in self.recorder.since(mark) if e is PlaybackEvent.ERROR]
         self.assertEqual(errors, [])
 
-    @pytest.mark.xfail(strict=True, reason=XFAIL_43)
-    def test_stop_after_switch_reports_stopped_after_track_start(self):
+    def test_stop_after_switch_reports_stopped_for_the_new_track(self):
         self.start(self.uri_a)
         self.assertTrue(self.backend.load_track(self.uri_b))
         self.backend.play()
         mark = self.recorder.mark()
         self.backend.stop()  # the start of uri_b is still held in mpv
         self.settle()
-        names = [e for e, _ in self.recorder.since(mark)]
-        self.assertIn(PlaybackEvent.TRACK_START, names)
-        self.assertIn(PlaybackEvent.STOPPED, names[names.index(PlaybackEvent.TRACK_START):],
-                      self._describe(self.recorder.since(mark)))
+        events = self.recorder.since(mark)
+        names = [e for e, _ in events]
+        self.assertNotIn(PlaybackEvent.TRACK_START, names, self._describe(events))
+        self.assertIn((PlaybackEvent.STOPPED, self.uri_b),
+                      [(e, d.get("uri")) for e, d in events if e is PlaybackEvent.STOPPED],
+                      self._describe(events))
 
 
 class TestMPVAudioConformance(MPVConformanceDriver, MediaBackendConformanceHarness):
