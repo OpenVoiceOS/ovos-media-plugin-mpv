@@ -353,6 +353,91 @@ class TestNewBackends(unittest.TestCase):
         self.assertIsNone(svc.mpv)
 
 
+class TestStartTimeout(unittest.TestCase):
+    """The start timer belongs to one load: issue 42."""
+
+    A, B = "file:///a.wav", "file:///b.wav"
+
+    def setUp(self):
+        self.svc = MPVOCPAudioService({}, bus=FakeBus())
+        self.reporter = RecordingReporter()
+        self.svc.bind_event_reporter(self.reporter)
+        self.svc.mpv = MagicMock()
+        ids = iter([{"playlist_entry_id": 1}, {"playlist_entry_id": 2}])
+        self.svc.mpv.command.side_effect = lambda *a: next(ids)
+        self.addCleanup(self._cancel)
+
+    def _cancel(self):
+        if self.svc._timeout_timer:
+            self.svc._timeout_timer.cancel()
+
+    def test_eof_none_after_end_file_arms_no_timer(self):
+        svc = self.svc
+        svc.load_track(self.A)
+        svc._handle_eof_reached("eof-reached", None)
+        svc._handle_eof_reached("eof-reached", False)
+        svc._handle_end_file({"reason": "eof", "playlist_entry_id": 1})
+        svc._handle_eof_reached("eof-reached", None)
+        self.assertIsNone(svc._timeout_timer)
+        self.assertIsNone(svc._waiting_entry)
+        svc._check_start_timeout(1)  # a timer that fires late
+        self.assertEqual(self.reporter.events,
+                         [(PlaybackEvent.TRACK_START, {"uri": self.A}),
+                          (PlaybackEvent.END_OF_MEDIA, {"uri": self.A})])
+
+    def test_load_that_never_starts_reports_one_error(self):
+        svc = self.svc
+        done = threading.Event()
+        reporter = self.reporter
+
+        def report(event, **data):
+            reporter(event, **data)
+            done.set()
+
+        svc.bind_event_reporter(report)
+        svc._seconds_to_error = 0.05
+        svc.load_track(self.A)
+        svc._handle_eof_reached("eof-reached", None)
+        self.assertTrue(done.wait(5))
+        self.assertEqual(reporter.events,
+                         [(PlaybackEvent.ERROR,
+                           {"uri": self.A, "error": "timeout"})])
+        self.assertIsNone(svc._timeout_timer)
+
+    def test_timer_of_a_replaced_load_reports_nothing(self):
+        svc = self.svc
+        svc.load_track(self.A)
+        old_timer = svc._timeout_timer
+        svc.load_track(self.B)
+        old_timer.function()  # it fires after the next load
+        self.assertEqual(self.reporter.events, [])
+        self.assertEqual(svc._waiting_entry, 2)
+
+    def test_end_file_of_old_entry_keeps_the_timer_of_the_new_load(self):
+        svc = self.svc
+        svc.load_track(self.A)
+        svc._handle_eof_reached("eof-reached", False)
+        svc.load_track(self.B)
+        timer = svc._timeout_timer
+        svc._handle_end_file({"reason": "stop", "playlist_entry_id": 1})
+        self.assertIs(svc._timeout_timer, timer)
+        self.assertEqual(svc._waiting_entry, 2)
+        self.assertTrue(timer.is_alive())
+
+    def test_late_end_file_of_old_entry_keeps_the_new_track_started(self):
+        svc = self.svc
+        svc.load_track(self.A)
+        svc._handle_eof_reached("eof-reached", False)
+        svc.load_track(self.B)
+        svc._handle_eof_reached("eof-reached", False)
+        svc._handle_end_file({"reason": "stop", "playlist_entry_id": 1})
+        self.assertTrue(svc._started.is_set())
+        svc._handle_pause_property("pause", True)
+        self.assertEqual(self.reporter.events[-2:],
+                         [(PlaybackEvent.END_OF_MEDIA, {"uri": self.A}),
+                          (PlaybackEvent.PAUSED, {"uri": self.B})])
+
+
 class TestEntryPoints(unittest.TestCase):
     def test_pyproject_declares_new_and_legacy_groups(self):
         here = os.path.dirname(os.path.dirname(__file__))

@@ -10,8 +10,6 @@ from ovoscope.media_backend import MediaBackendConformanceHarness
 import ovos_plugin_mpv
 from ovos_plugin_mpv import MPVOCPAudioService, MPVOCPVideoService
 
-XFAIL_42 = "OpenVoiceOS/ovos-media-plugin-mpv#42: a late ERROR 'timeout' for a track that already ended"
-
 
 class FakeMPV(MagicMock):
     """The MagicMock that the other tests patch in for ``MPV``, extended to
@@ -167,25 +165,6 @@ class MPVConformanceDriver:
         else:
             self.fail_next = True
 
-    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
-    def test_stop_reports_only_stopped(self):
-        super().test_stop_reports_only_stopped()
-
-    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
-    def test_stop_while_paused_reports_only_stopped(self):
-        super().test_stop_while_paused_reports_only_stopped()
-
-    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
-    def test_stop_before_track_start_reports_only_stopped(self):
-        super().test_stop_before_track_start_reports_only_stopped()
-
-    # The template stops the late start with a second _stop(), and this plugin
-    # reports STOPPED for each call; the timeout ERROR of 42 comes after.
-    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
-    def test_stop_during_track_switch_reports_only_stopped(self):
-        super().test_stop_during_track_switch_reports_only_stopped()
-
-    @pytest.mark.xfail(strict=True, reason=XFAIL_42)
     def test_no_timeout_error_after_natural_end(self):
         self.start(self.uri_a)
         mark = self.recorder.mark()
@@ -208,8 +187,6 @@ class MPVConformanceDriver:
                       [(e, d.get("uri")) for e, d in events if e is PlaybackEvent.STOPPED],
                       self._describe(events))
 
-    # The ERROR 'timeout' of 42 also follows here; like the test above, this
-    # test does not assert on it.
     def test_stop_after_switch_with_late_helper_reports_stopped(self):
         self.start(self.uri_a)
         self.assertTrue(self.backend.load_track(self.uri_b))

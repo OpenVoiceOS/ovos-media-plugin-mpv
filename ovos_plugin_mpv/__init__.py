@@ -1,5 +1,6 @@
 import threading
 import time
+from functools import partial
 from typing import List, Optional
 
 from ovos_bus_client.message import Message
@@ -36,6 +37,12 @@ class MPVMediaService(MediaBackend):
         self._entry_lock = threading.Lock()
         self._seconds_to_error = 5
         self._started = threading.Event()
+        # The start timeout belongs to one load. _current_entry is the entry of
+        # the last loadfile and _waiting_entry the entry that waits for its
+        # start; both are a playlist entry id, or a token when mpv returns no
+        # id. _entry_lock guards them and the timer.
+        self._current_entry = None
+        self._waiting_entry = None
         self._timeout_timer: Optional[threading.Timer] = None
 
     ###################
@@ -50,12 +57,23 @@ class MPVMediaService(MediaBackend):
         # TODO - doesnt seem to be called on bad tracks requested?
         self.mpv.bind_event("error", self._handle_mpv_error)
 
-    def _check_start_timeout(self):
-        """if playback doesnt start within the configured timeout, assume MPV error happened"""
-        if not self._started.is_set():
-            LOG.error(f"time out error! track should have started playing by now,"
-                      f" is the uri valid? {self._loaded_uri}")
-            self._handle_mpv_error("timeout")
+    def _cancel_start_timer(self) -> Optional[threading.Timer]:
+        """Clear the start wait. Call with _entry_lock held; cancel the
+        returned timer after the lock is released."""
+        timer, self._timeout_timer = self._timeout_timer, None
+        self._waiting_entry = None
+        return timer
+
+    def _check_start_timeout(self, entry):
+        """Report an error when the entry of a load did not start in time."""
+        with self._entry_lock:
+            if self._waiting_entry is None or self._waiting_entry != entry:
+                return  # the entry started, ended or was replaced
+            self._cancel_start_timer()
+            uri = self._entry_uris.get(entry, self._loaded_uri)
+        LOG.error(f"time out error! track should have started playing by now,"
+                  f" is the uri valid? {uri}")
+        self.report_track_end(uri=uri, error="timeout")
 
     def _handle_eof_reached(self, key, val):
         """Only used to detect playback actually starting (val is False).
@@ -66,22 +84,14 @@ class MPVMediaService(MediaBackend):
         ``stop()`` apart.
         """
         LOG.debug(f"MPV EOF event: {key} - {val}")
-        if val is None and not self._started.is_set():
-            # not started yet, arm a timeout so an invalid uri that never
-            # starts playback still gets reported as an error
-            if self._timeout_timer:
-                self._timeout_timer.cancel()
-            self._timeout_timer = threading.Timer(self._seconds_to_error,
-                                                   self._check_start_timeout)
-            self._timeout_timer.daemon = True
-            self._timeout_timer.start()
-            return
-
+        # mpv also sends None before a start and after each end-file; the
+        # start timer is armed by load_track, so None means nothing here.
         if val is False:
-            if self._timeout_timer:
-                self._timeout_timer.cancel()
-                self._timeout_timer = None
-            self._started.set()
+            with self._entry_lock:
+                timer = self._cancel_start_timer()
+                self._started.set()
+            if timer:
+                timer.cancel()
             LOG.debug('MPV playback start')
             self.report(PlaybackEvent.TRACK_START, uri=self._loaded_uri)
 
@@ -94,10 +104,19 @@ class MPVMediaService(MediaBackend):
         (set by ``stop()``) decide between ``STOPPED`` and ``END_OF_MEDIA``.
         """
         LOG.debug(f"MPV end-file event: {event_data}")
-        if self._timeout_timer:
-            self._timeout_timer.cancel()
-            self._timeout_timer = None
-        self._started.clear()
+        entry = event_data.get("playlist_entry_id") \
+            if isinstance(event_data, dict) else None
+        timer = None
+        with self._entry_lock:
+            # The end-file of an entry that a later loadfile replaced does
+            # not touch the start state of the current entry. Without entry
+            # ids (an old mpv) each end-file is for the current entry.
+            if entry is None or not isinstance(self._current_entry, int) \
+                    or entry == self._current_entry:
+                timer = self._cancel_start_timer()
+                self._started.clear()
+        if timer:
+            timer.cancel()
         error = None
         if isinstance(event_data, dict) and event_data.get("reason") == "error":
             error = (event_data.get("file_error") or event_data.get("error")
@@ -155,14 +174,27 @@ class MPVMediaService(MediaBackend):
             self.init_mpv()
         self._started.clear()
         with self._entry_lock:
+            old_timer = self._cancel_start_timer()
             try:
                 entry = self.mpv.command("loadfile", uri)
             except Exception:
                 LOG.exception(f"mpv failed to load {uri}")
-                return False
-            if entry and "playlist_entry_id" in entry:
-                self._entry_uris[entry["playlist_entry_id"]] = uri
-        return True
+                entry = None
+            else:
+                if entry and "playlist_entry_id" in entry:
+                    entry = entry["playlist_entry_id"]
+                    self._entry_uris[entry] = uri
+                else:
+                    entry = object()  # an old mpv returns no entry id
+                self._current_entry = self._waiting_entry = entry
+                self._timeout_timer = threading.Timer(
+                    self._seconds_to_error,
+                    partial(self._check_start_timeout, entry))
+                self._timeout_timer.daemon = True
+                self._timeout_timer.start()
+        if old_timer:
+            old_timer.cancel()
+        return entry is not None
 
     def play(self):
         """ Play the loaded track using mpv. """
@@ -176,6 +208,10 @@ class MPVMediaService(MediaBackend):
         ``_handle_end_file``) reports ``PlaybackEvent.STOPPED`` once it
         observes the explicit-stop flag ``stop()`` set.
         """
+        with self._entry_lock:
+            timer = self._cancel_start_timer()
+        if timer:
+            timer.cancel()
         if self.mpv:
             try:
                 # best-effort: let mpv unload the file and fire its own
