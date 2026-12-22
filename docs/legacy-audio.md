@@ -52,7 +52,7 @@ The legacy class does not use `PlaybackEvent`. It uses the `AudioBackend` callba
 
 | What happens | Call |
 | :--- | :--- |
-| Playback starts (`eof-reached` changes to `False`) | `_track_start_callback(name)` |
+| Playback starts (`eof-reached` changes to `False`, or a live stream reports `time-pos`) | `_track_start_callback(name)` |
 | Playback ends by itself | `_track_start_callback(None)`, then `ocp_stop()` |
 | mpv sends an `error` event, or playback does not start within 5 seconds | `ocp_error()` |
 | Position changes (`time-pos`), at most once in 2 seconds | `ocp_sync_playback(position)` |
