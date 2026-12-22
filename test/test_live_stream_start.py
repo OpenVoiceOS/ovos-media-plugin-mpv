@@ -3,8 +3,6 @@ count as track start so the start timeout does not fire."""
 import unittest
 from unittest.mock import MagicMock
 
-import pytest
-
 from ovos_utils.fakebus import FakeBus
 
 from ovos_plugin_mpv import OVOSMPVService
@@ -17,7 +15,6 @@ class TestLiveStreamStart(unittest.TestCase):
         service.ocp_sync_playback = MagicMock()
         return service
 
-    @pytest.mark.xfail(strict=True, reason="OpenVoiceOS/ovos-media-plugin-mpv#61", raises=AssertionError)
     def test_time_pos_marks_start_once(self):
         service = self._service()
         service.update_playback_time("time-pos", 1.2)

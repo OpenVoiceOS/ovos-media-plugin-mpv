@@ -326,6 +326,14 @@ class OVOSMPVService(AudioBackend):
                       f" is the uri valid? {self._now_playing}")
             self.handle_mpv_error("timeout")
 
+    def _mark_started(self):
+        if self._started.is_set():
+            return
+        self._started.set()
+        LOG.debug('MPV playback start')
+        if self._track_start_callback:
+            self._track_start_callback(self.track_info().get('name', "track"))
+
     def handle_track_eof_status(self, key, val):
         LOG.debug(f"MPV EOF event: {key} - {val}")
         if val is None and not self._started.is_set():
@@ -337,10 +345,7 @@ class OVOSMPVService(AudioBackend):
             return
 
         if val is False:
-            self._started.set()
-            LOG.debug('MPV playback start')
-            if self._track_start_callback:
-                self._track_start_callback(self.track_info().get('name', "track"))
+            self._mark_started()
         elif self._started.is_set():
             LOG.debug('MPV playback ended')
             if self._track_start_callback:
@@ -359,6 +364,8 @@ class OVOSMPVService(AudioBackend):
     def update_playback_time(self, key, val):
         if val is None:
             return
+        # live streams never report eof-reached False; a position means audio plays
+        self._mark_started()
         self._playback_time = val
         # this message is captured by ovos common play and used to sync the
         # seekbar
