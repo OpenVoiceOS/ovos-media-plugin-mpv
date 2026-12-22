@@ -3,7 +3,6 @@ count as track start so the start timeout does not fire."""
 import unittest
 from unittest.mock import MagicMock
 
-import pytest
 from ovos_utils.fakebus import FakeBus
 
 from ovos_plugin_mpv import OVOSMPVService
@@ -36,7 +35,6 @@ class TestLiveStreamStart(unittest.TestCase):
         service.handle_track_eof_status("eof-reached", False)
         service._track_start_callback.assert_called_once()
 
-    @pytest.mark.xfail(strict=True, reason="ovos-media-plugin-mpv#61")
     def test_late_time_pos_after_the_end_does_not_start(self):
         # mpv sends the last positions of a file after its eof-reached None
         service = self._service()
@@ -46,7 +44,6 @@ class TestLiveStreamStart(unittest.TestCase):
         service.update_playback_time("time-pos", 1.3)
         self.assertEqual(self._calls(service), ["track", None])
 
-    @pytest.mark.xfail(strict=True, reason="ovos-media-plugin-mpv#61")
     def test_time_pos_of_replaced_track_does_not_start_the_next(self):
         service = self._service()
         service.mpv = MagicMock()

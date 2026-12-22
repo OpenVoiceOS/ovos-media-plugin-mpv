@@ -303,6 +303,7 @@ class OVOSMPVService(AudioBackend):
         self.mpv = None
         self._seconds_to_error = 5
         self._started = threading.Event()
+        self._time_pos = None  # last time-pos that mpv sent
 
     ###################
     # mpv internals
@@ -362,10 +363,15 @@ class OVOSMPVService(AudioBackend):
         self.ocp_error()
 
     def update_playback_time(self, key, val):
+        # Some live streams never report eof-reached False, so the first position
+        # of a file is a start too. mpv sends None between two files. A value
+        # after a value can be a late position of the file before.
+        first_position = self._time_pos is None
+        self._time_pos = val
         if val is None:
             return
-        # live streams never report eof-reached False; a position means audio plays
-        self._mark_started()
+        if first_position:
+            self._mark_started()
         self._playback_time = val
         # this message is captured by ovos common play and used to sync the
         # seekbar
