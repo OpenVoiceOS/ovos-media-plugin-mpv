@@ -52,10 +52,12 @@ The legacy class does not use `PlaybackEvent`. It uses the `AudioBackend` callba
 
 | What happens | Call |
 | :--- | :--- |
-| Playback starts (`eof-reached` changes to `False`) | `_track_start_callback(name)` |
+| Playback starts (`eof-reached` changes to `False`, or `time-pos` changes from no value to a position) | `_track_start_callback(name)` |
 | Playback ends by itself | `_track_start_callback(None)`, then `ocp_stop()` |
 | mpv sends an `error` event, or playback does not start within 5 seconds | `ocp_error()` |
 | Position changes (`time-pos`), at most once in 2 seconds | `ocp_sync_playback(position)` |
+
+Some live streams never report `eof-reached` as `False`, so the first position of a file also counts as the start. mpv can send late positions of the old file after its end or after a switch. These do not count as a start.
 
 The 5-second check runs from a bus message, `ovos.mpv.timeout_check`, so that it does not block the mpv monitor thread. On a `FakeBus` the plugin does not send this message, and no timeout check runs.
 
