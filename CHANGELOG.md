@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.5a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.5a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.4a1...2.0.5a1)
+
+**Merged pull requests:**
+
+- ci: publish the alpha when a fork pull request is merged [\#64](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/64) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: treat a playback position as track start [\#62](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/62) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.4a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.4a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.3a1...2.0.4a1)
