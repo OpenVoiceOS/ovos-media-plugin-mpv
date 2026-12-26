@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.5a2](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.5a2) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.5a1...2.0.5a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#66](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/pull/66) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.5a1](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/tree/2.0.5a1) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/compare/2.0.4a1...2.0.5a1)
