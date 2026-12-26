@@ -66,7 +66,7 @@ The three backends read the same keys. ovos-media gives the whole entry to the p
 | `initial_volume` | `100` | The mpv volume when mpv starts, and after `restore_volume()` |
 | `low_volume` | `50` | The mpv volume after `lower_volume()`, which lowers the track under speech |
 
-`lower_volume()` and `restore_volume()` do nothing when no mpv process runs.
+`lower_volume()` and `restore_volume()` do nothing before the plugin starts mpv and after `stop()`.
 
 ### Fixed values
 

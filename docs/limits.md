@@ -23,7 +23,7 @@ This command prints the open issues of the repository.
 | :--- | :--- |
 | Only `file`, `http` and `https` URIs are accepted. | A URI with another scheme does not go to this plugin. |
 | The `mpv` program is not on the `PATH`. | The call that starts mpv raises `FileNotFoundError`. It does not return `False`. |
-| The mpv process ends by itself, for example after a crash or a quit from its window. | The plugin keeps the dead process. In ovos-media, `load_track` returns `False`. In the legacy service, `play` raises an error. `stop()` clears the state. |
+| The mpv process ends by itself, for example after a crash or a quit from its window. | The plugin keeps the dead process until `stop()` runs. In ovos-media, the next `load_track` returns `False`. ovos-media then releases the backend, so a stop request does not reach it. Each later load on that backend fails until you restart ovos-media. In the legacy service, a play request calls `stop()` first and starts another process. A skip to another track does not call `stop()`, so it raises an error. |
 
 ## ovos-media backends
 

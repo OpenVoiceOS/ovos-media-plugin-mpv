@@ -24,7 +24,7 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e '.[tes
 .venv/bin/pytest test/
 ```
 
-`lint.yml` runs `ruff check`. Its result does not block a merge.
+`lint.yml` runs `ruff check` and `actionlint`. A `ruff` finding does not fail the job. An `actionlint` finding in a workflow file fails it.
 
 Check the docs tables against the code (standard library only):
 
