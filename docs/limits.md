@@ -38,10 +38,9 @@ This command prints the open issues of the repository.
 
 | Limit | What you see |
 | :--- | :--- |
-| The last event of a stopped mpv can arrive after the next load ([#63](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/issues/63)). | The next track is lost when `load_track` comes soon after `stop`. |
+| The last event of a stopped mpv can arrive after the next load ([#63](https://github.com/OpenVoiceOS/ovos-media-plugin-mpv/issues/63)). | The next track can be lost when `load_track` comes soon after `stop`. |
 | The position is in seconds, but the length is in milliseconds. | The `ovos.common_play.playback_time` message mixes the two units. |
 | The track information has only the URI and the position. | The track name in the start callback is always `track`, and the metadata of `load_track` is not returned. |
-| Each start of mpv adds one more handler for `ovos.mpv.timeout_check`. | The handlers stay until ovos-audio stops. |
 | An entry in `Audio.backends` has no `type` key. | The loader raises `KeyError`, and no mpv backend loads. |
 
 ---
