@@ -43,7 +43,7 @@ This block selects mpv for audio and video, and lowers its two volumes:
 3. Name the backend in `preferred_audio_services` or `preferred_video_services`.
 4. Restart ovos-media. It reads the `*_players` entries once, at start-up.
 
-ovos-media loads each installed backend without an entry. You need an entry only to set keys, to change the name of the backend or to disable it. With no entry, `mpv` still works in the preferred lists: ovos-media 4.2.8a1 and later also match the part of the entry-point name after `-plugin-`.
+ovos-media loads the two backends of this plugin without an entry. You need an entry only to set keys, to change the name of the backend or to disable it. With no entry, `mpv` still works in the preferred lists: ovos-media 4.2.8a1 and later also match the part of the entry-point name after `-plugin-`.
 
 The ovos-media [Configuration reference](https://github.com/OpenVoiceOS/ovos-media/blob/dev/docs/configuration.md) describes the whole `media` block.
 
